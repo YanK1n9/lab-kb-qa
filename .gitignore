@@ -1,0 +1,9 @@
+index/
+logs/
+eval/gen/*.jsonl
+eval/results_*.jsonl
+eval/report_*.txt
+__pycache__/
+*.pyc
+.env
+.emb_api_key

@@ -1,0 +1,48 @@
+"""所有可调参数集中在这里；模型相关的从环境变量读，便于以后切到组内 vLLM。"""
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = ROOT.parent
+
+# 服务器手册 + corpus/ 下的分层语料（public/ 为公开资料）
+CORPUS = [p for p in [REPO / "HISIRLab服务器使用规范.md"] if p.exists()] + sorted((ROOT / "corpus").rglob("*.md"))
+# 公开版仓库不含组内手册和学院集群手册，此时只用 corpus/ 下的公开语料
+
+# 文件名命中这些规则的不进索引
+EXCLUDE_PATTERNS = [r"密码", r"password", r"secret", r"credential", r"\.env"]
+
+INDEX_DIR = ROOT / "index"
+MAX_CHUNK_CHARS = 900
+
+TOP_K = 5
+# 问题里的关键词在最相关段落中出现的比例低于此值时拒答（M2 用测试集校准）
+MIN_COVERAGE = float(os.getenv("KBQA_MIN_COVERAGE", "0.25"))
+
+# 生成：OpenAI 兼容接口（组内 vLLM 或云端 API）。不设置则只做检索。
+LLM_BASE_URL = os.getenv("KBQA_BASE_URL", "")
+LLM_MODEL = os.getenv("KBQA_MODEL", "")
+LLM_API_KEY = os.getenv("KBQA_API_KEY", "EMPTY")
+
+# 向量检索：OpenAI 兼容的 /embeddings 接口（如 vLLM 部署的 bge-m3）。不设置则只用 BM25。
+EMB_BASE_URL = os.getenv("KBQA_EMB_BASE_URL", "")
+EMB_MODEL = os.getenv("KBQA_EMB_MODEL", "")
+EMB_API_KEY = os.getenv("KBQA_EMB_API_KEY", "EMPTY")
+# 检索方式：hybrid（默认，有向量时 BM25+向量）、bm25、vector
+RETRIEVAL_MODE = os.getenv("KBQA_RETRIEVAL", "hybrid")
+# 重排（可选）：先取前 RERANK_POOL 条候选，再用交叉编码器重排取前 TOP_K；接口为 vLLM 的 /rerank
+RERANK_BASE_URL = os.getenv("KBQA_RERANK_BASE_URL", "")
+RERANK_MODEL = os.getenv("KBQA_RERANK_MODEL", "bge-reranker")
+RERANK_POOL = int(os.getenv("KBQA_RERANK_POOL", "20"))
+
+
+def is_local(url: str) -> bool:
+    """发往组内服务器或本机的才算本地；其余一律先脱敏。"""
+    host = url.split("//")[-1].split("/")[0].split(":")[0]
+    import ipaddress
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_private
+    except ValueError:
+        return False

@@ -52,8 +52,9 @@ def answer_stream(query, hits, coverage):
     scrub = not config.is_local(config.LLM_BASE_URL)
     client = OpenAI(base_url=config.LLM_BASE_URL, api_key=config.LLM_API_KEY)
     stream = client.chat.completions.create(
-        model=config.LLM_MODEL, temperature=0, stream=True,
-        extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+        model=config.LLM_MODEL, temperature=0, stream=True, max_tokens=512,
+        # 关闭 Qwen3 的思考模式只对自部署的 vLLM 有效；云端接口不认这个参数
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}} if not scrub else None,
         messages=[
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": f"资料：\n{build_context(hits, scrub)}\n\n问题：{sanitize(query) if scrub else query}"},

@@ -5,7 +5,14 @@
 环境变量与命令行版相同：KBQA_BASE_URL / KBQA_MODEL / KBQA_API_KEY（生成），
 KBQA_EMB_*（向量），KBQA_RERANK_BASE_URL（重排，可选），KBQA_MIN_COVERAGE（拒答阈值，8B 建议设 0）。
 每次提问和反馈写入 logs/qa.jsonl。
+
+上云时的访问控制与费用保护（都用环境变量，不写进代码）：
+  KBQA_WEB_AUTH      登录账号，格式 "用户1:密码1;用户2:密码2"；不设则不需要登录（只建议在本机用）
+  KBQA_DAILY_LIMIT   每个账号每天最多提问次数，默认 30
+  KBQA_DAILY_TOTAL   全站每天最多提问次数，默认 300，超过后当天停止调用模型接口
 """
+import collections
+import os
 import argparse
 import json
 import re
@@ -20,6 +27,21 @@ from kbqa.retrieve import Retriever
 
 LOG = config.ROOT / "logs" / "qa.jsonl"
 retriever = Retriever()
+AUTH = [tuple(x.split(":", 1)) for x in os.getenv("KBQA_WEB_AUTH", "").split(";") if ":" in x]
+DAILY_LIMIT = int(os.getenv("KBQA_DAILY_LIMIT", "30"))
+DAILY_TOTAL = int(os.getenv("KBQA_DAILY_TOTAL", "300"))
+usage = collections.Counter()  # (日期, 用户) -> 次数；进程重启清零
+
+
+def over_quota(user):
+    day = time.strftime("%Y-%m-%d")
+    if usage[(day, "*")] >= DAILY_TOTAL:
+        return "今天全站提问次数已达上限，明天再来。"
+    if usage[(day, user)] >= DAILY_LIMIT:
+        return f"你今天已提问 {DAILY_LIMIT} 次，达到上限，明天再来。"
+    usage[(day, "*")] += 1
+    usage[(day, user)] += 1
+    return ""
 
 NOTICE = ("本助手只根据课题组手册、学院与学校公开资料回答，每句结论后的 [编号] 对应下方出处。"
           "**提问和反馈会被记录**，用于改进效果，请勿输入密码等敏感信息。")
@@ -43,10 +65,15 @@ def sources_md(hits, cited):
     return "\n\n".join(lines) or "（无）"
 
 
-def ask(q, history):
+def ask(q, history, request: gr.Request):
     q = (q or "").strip()
     if not q:
         yield history, "", None, gr.update()
+        return
+    user = (request.username if request else None) or (request.client.host if request and request.client else "anon")
+    msg = over_quota(user)
+    if msg:
+        yield history + [{"role": "user", "content": q}, {"role": "assistant", "content": msg}], "", None, gr.update()
         return
     qid = uuid.uuid4().hex[:8]
     t0 = time.time()
@@ -60,7 +87,7 @@ def ask(q, history):
     cited = {int(x) for x in re.findall(r"\[(\d{1,2})\]", ans) if 1 <= int(x) <= len(hits)}
     log({"id": qid, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "q": q, "answer": ans,
          "hits": [h["id"] for h in hits], "cited": sorted(cited), "coverage": round(cov, 2),
-         "latency": round(time.time() - t0, 2), "mode": retriever.mode, "model": config.LLM_MODEL})
+         "latency": round(time.time() - t0, 2), "mode": retriever.mode, "model": config.LLM_MODEL, "user": user})
     yield history, "", qid, gr.update(value=sources_md(hits, cited))
 
 
@@ -103,4 +130,7 @@ if __name__ == "__main__":
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=7860)
     a = ap.parse_args()
-    demo.queue().launch(server_name=a.host, server_port=a.port)
+    if a.host != "127.0.0.1" and not AUTH:
+        print("警告：对外监听但没有设置 KBQA_WEB_AUTH，任何人都能访问并消耗模型额度")
+    demo.queue(default_concurrency_limit=4).launch(server_name=a.host, server_port=a.port,
+                                                   auth=AUTH or None, auth_message="课题组知识库助手：请用分配的账号登录")

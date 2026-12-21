@@ -1,0 +1,16 @@
+[Unit]
+Description=lab-kb-qa web
+After=network-online.target
+
+[Service]
+User=kbqa
+WorkingDirectory=/opt/lab-kb-qa
+EnvironmentFile=/opt/lab-kb-qa/.env
+ExecStart=/opt/lab-kb-qa/.venv/bin/python web.py --host 0.0.0.0 --port 7860
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/lab-kb-qa/index /opt/lab-kb-qa/logs
+
+[Install]
+WantedBy=multi-user.target

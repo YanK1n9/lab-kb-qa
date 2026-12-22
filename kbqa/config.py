@@ -23,6 +23,10 @@ MIN_COVERAGE = float(os.getenv("KBQA_MIN_COVERAGE", "0.25"))
 LLM_BASE_URL = os.getenv("KBQA_BASE_URL", "")
 LLM_MODEL = os.getenv("KBQA_MODEL", "")
 LLM_API_KEY = os.getenv("KBQA_API_KEY", "EMPTY")
+# 云端模型的思考开关：设为 disabled 时随请求发送 {"thinking": {"type": "disabled"}}（hy4-flash 实测有效）
+LLM_THINKING = os.getenv("KBQA_THINKING", "")
+# 外校问题检查，设为 0 关闭（只用于对比实验）
+SCHOOL_CHECK = os.getenv("KBQA_SCHOOL_CHECK", "1") != "0"
 
 # 向量检索：OpenAI 兼容的 /embeddings 接口（如 vLLM 部署的 bge-m3）。不设置则只用 BM25。
 EMB_BASE_URL = os.getenv("KBQA_EMB_BASE_URL", "")

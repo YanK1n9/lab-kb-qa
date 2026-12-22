@@ -27,7 +27,8 @@ LLM_API_KEY = os.getenv("KBQA_API_KEY", "EMPTY")
 # 向量检索：OpenAI 兼容的 /embeddings 接口（如 vLLM 部署的 bge-m3）。不设置则只用 BM25。
 EMB_BASE_URL = os.getenv("KBQA_EMB_BASE_URL", "")
 EMB_MODEL = os.getenv("KBQA_EMB_MODEL", "")
-EMB_API_KEY = os.getenv("KBQA_EMB_API_KEY", "EMPTY")
+# 没单独填密钥、且与生成用同一个接口时，复用生成的密钥
+EMB_API_KEY = os.getenv("KBQA_EMB_API_KEY") or (LLM_API_KEY if EMB_BASE_URL == LLM_BASE_URL else "EMPTY")
 # 检索方式：hybrid（默认，有向量时 BM25+向量）、bm25、vector
 RETRIEVAL_MODE = os.getenv("KBQA_RETRIEVAL", "hybrid")
 # 重排（可选）：先取前 RERANK_POOL 条候选，再用交叉编码器重排取前 TOP_K；接口为 vLLM 的 /rerank

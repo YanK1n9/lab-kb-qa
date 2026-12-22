@@ -12,6 +12,7 @@ import numpy as np
 
 from . import config
 from .ingest import load_chunks
+from .sanitize import sanitize
 
 ASCII = re.compile(r"[a-z0-9_./\-:=]+")
 CJK = re.compile(r"[一-鿿]+")
@@ -66,10 +67,12 @@ class BM25:
 
 def _embed(texts):
     from openai import OpenAI
+    if not config.is_local(config.EMB_BASE_URL):
+        texts = [sanitize(t) for t in texts]
     client = OpenAI(base_url=config.EMB_BASE_URL, api_key=config.EMB_API_KEY)
     out = []
     for i in range(0, len(texts), 32):
-        resp = client.embeddings.create(model=config.EMB_MODEL, input=texts[i:i + 32])
+        resp = client.embeddings.create(model=config.EMB_MODEL, input=texts[i:i + 32], encoding_format="float")
         out += [d.embedding for d in resp.data]
     v = np.array(out, dtype=np.float32)
     return v / np.linalg.norm(v, axis=1, keepdims=True)

@@ -52,7 +52,8 @@ def answer_stream(query, hits, coverage):
     scrub = not config.is_local(config.LLM_BASE_URL)
     client = OpenAI(base_url=config.LLM_BASE_URL, api_key=config.LLM_API_KEY)
     stream = client.chat.completions.create(
-        model=config.LLM_MODEL, temperature=0, stream=True, max_tokens=512,
+        model=config.LLM_MODEL, temperature=0, stream=True,
+        max_tokens=2048 if scrub else 512,  # 云端模型可能先输出思考内容，上限要留够
         # 关闭 Qwen3 的思考模式只对自部署的 vLLM 有效；云端接口不认这个参数
         extra_body={"chat_template_kwargs": {"enable_thinking": False}} if not scrub else None,
         messages=[

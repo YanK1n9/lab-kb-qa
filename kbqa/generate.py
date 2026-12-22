@@ -8,7 +8,7 @@ from .scope import out_of_scope
 REFUSAL = "手册里没有找到相关内容。"
 # 拒答时告诉用户能问什么、可以找谁
 SCOPE_HINT = ("\n\n目前能查的有：培养方案与毕业要求、学费与奖助、请假休学、报销差旅、宿舍、学院和学校各部门找谁、"
-              "社团与校园生活、课题组公开介绍。课题组内部安排请问导师或师兄师姐。")
+              "社团与校园生活、课题组成员与论文。更细的组内安排请问导师或师兄师姐。")
 
 SYSTEM = """你是课题组服务器问答助手。只能依据下面编号的资料回答，规则：
 1. 资料里没有的内容，回答"手册里没有找到相关内容"，不要猜。
@@ -48,6 +48,19 @@ def extra_body(scrub):
     return {"thinking": {"type": config.LLM_THINKING}} if config.LLM_THINKING else None
 
 
+def create(client, **kw):
+    """调用生成接口；当前模型额度用完时换下一个，并记住换过的模型。"""
+    from openai import APIStatusError
+    while True:
+        try:
+            return client.chat.completions.create(model=config.LLM_MODEL, **kw)
+        except APIStatusError as e:
+            rest = config.LLM_MODELS[config.LLM_MODELS.index(config.LLM_MODEL) + 1:] if config.LLM_MODEL in config.LLM_MODELS else []
+            if e.status_code != 402 or not rest:
+                raise
+            config.LLM_MODEL = rest[0]
+
+
 def build_context(hits, scrub):
     parts = []
     for i, h in enumerate(hits, 1):
@@ -66,8 +79,8 @@ def answer(query, hits, coverage):
     from openai import OpenAI
     scrub = not config.is_local(config.LLM_BASE_URL)
     client = OpenAI(base_url=config.LLM_BASE_URL, api_key=config.LLM_API_KEY)
-    resp = client.chat.completions.create(
-        model=config.LLM_MODEL,
+    resp = create(
+        client,
         temperature=0,
         extra_body=extra_body(scrub),
         messages=[
@@ -79,7 +92,7 @@ def answer(query, hits, coverage):
     return {"answer": text, "refused": "没有找到相关内容" in text, "reason": "已脱敏后发往组外接口" if scrub else ""}
 
 
-def answer_stream(query, hits, coverage):
+def answer_stream(query, hits, coverage, hint=True):
     """流式版本，逐段产出回答文本；拒答或未配置模型时一次性产出。供网页版使用。"""
     stop = gate(query, hits, coverage)
     if stop:
@@ -91,8 +104,8 @@ def answer_stream(query, hits, coverage):
     from openai import OpenAI
     scrub = not config.is_local(config.LLM_BASE_URL)
     client = OpenAI(base_url=config.LLM_BASE_URL, api_key=config.LLM_API_KEY)
-    stream = client.chat.completions.create(
-        model=config.LLM_MODEL, temperature=0, stream=True,
+    stream = create(
+        client, temperature=0, stream=True,
         max_tokens=2048 if scrub else 512,  # 云端模型可能先输出思考内容，上限要留够
         extra_body=extra_body(scrub),
         messages=[
@@ -105,5 +118,5 @@ def answer_stream(query, hits, coverage):
         if ev.choices and ev.choices[0].delta.content:
             text += ev.choices[0].delta.content
             yield ev.choices[0].delta.content
-    if "没有找到相关内容" in text and len(text) < 40:  # 只有一句拒答、没给线索时补充说明
+    if hint and "没有找到相关内容" in text and len(text) < 40:  # 只有一句拒答、没给线索时补充说明
         yield SCOPE_HINT

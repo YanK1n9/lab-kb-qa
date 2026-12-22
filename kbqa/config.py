@@ -21,10 +21,14 @@ MIN_COVERAGE = float(os.getenv("KBQA_MIN_COVERAGE", "0.25"))
 
 # 生成：OpenAI 兼容接口（组内 vLLM 或云端 API）。不设置则只做检索。
 LLM_BASE_URL = os.getenv("KBQA_BASE_URL", "")
-LLM_MODEL = os.getenv("KBQA_MODEL", "")
+# 可填多个，用逗号分隔：前一个额度用完（HTTP 402）时自动换下一个
+LLM_MODELS = [m.strip() for m in os.getenv("KBQA_MODEL", "").split(",") if m.strip()]
+LLM_MODEL = LLM_MODELS[0] if LLM_MODELS else ""
 LLM_API_KEY = os.getenv("KBQA_API_KEY", "EMPTY")
 # 云端模型的思考开关：设为 disabled 时随请求发送 {"thinking": {"type": "disabled"}}（hy4-flash 实测有效）
 LLM_THINKING = os.getenv("KBQA_THINKING", "")
+# 联网补充：lite（轻量版）或 standard（标准版），不设则不联网。需先在云端控制台开通
+WEB_SEARCH = os.getenv("KBQA_WEB_SEARCH", "")
 # 外校问题检查，设为 0 关闭（只用于对比实验）
 SCHOOL_CHECK = os.getenv("KBQA_SCHOOL_CHECK", "1") != "0"
 

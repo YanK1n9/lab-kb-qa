@@ -10,6 +10,10 @@ import json
 import sys
 import time
 
+from kbqa import envfile
+
+envfile.load()  # 要在导入 config 之前
+
 from kbqa import ingest
 from kbqa.generate import answer
 from kbqa.retrieve import Retriever

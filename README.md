@@ -146,7 +146,7 @@ python ask.py --show "家目录满了怎么办"  # 命令行提问，同时显�
 python web.py                          # 网页版，http://127.0.0.1:7860
 ```
 
-模型接口用环境变量配置：`KBQA_BASE_URL` / `KBQA_MODEL`（生成）、`KBQA_EMB_BASE_URL` / `KBQA_EMB_MODEL`（向量）、`KBQA_RERANK_BASE_URL`（重排，可选）、`KBQA_MIN_COVERAGE`（拒答阈值，8B 设 0）。服务器上的启停脚本在 `deploy/`；完整启动步骤见 [docs/实验记录.md](docs/实验记录.md) 的"网页版"一节。
+模型接口用环境变量配置，也可以写在项目根目录的 `.env` 里（模板见 `deploy/cloud/env.example`；只有 `ask.py` 和 `web.py` 会读，已设置接口地址环境变量时不读）：`KBQA_BASE_URL` / `KBQA_MODEL`（生成）、`KBQA_EMB_BASE_URL` / `KBQA_EMB_MODEL`（向量）、`KBQA_RERANK_BASE_URL`（重排，可选）、`KBQA_MIN_COVERAGE`（拒答阈值，8B 设 0）。服务器上的启停脚本在 `deploy/`；完整启动步骤见 [docs/实验记录.md](docs/实验记录.md) 的"网页版"一节。
 
 复现实验：
 

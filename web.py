@@ -4,7 +4,8 @@
   python web.py --host 0.0.0.0  # 让局域网内其他人访问
 环境变量与命令行版相同：KBQA_BASE_URL / KBQA_MODEL / KBQA_API_KEY（生成），
 KBQA_EMB_*（向量），KBQA_RERANK_BASE_URL（重排，可选），KBQA_MIN_COVERAGE（拒答阈值，8B 建议设 0）。
-每次提问和反馈写入 logs/qa.jsonl。
+每次提问和反馈写入 logs/qa.jsonl，用 eval/usage_stats.py 汇总。
+试用时大家共用一个账号，所以另记一个匿名设备编号（随机生成，存在对方浏览器里），只用来数人数。
 
 上云时的访问控制与费用保护（都用环境变量，不写进代码）：
   KBQA_WEB_AUTH      登录账号，格式 "用户1:密码1;用户2:密码2"；不设则不需要登录（只建议在本机用）
@@ -22,6 +23,10 @@ import time
 import uuid
 
 import gradio as gr
+
+from kbqa import envfile
+
+envfile.load()  # 要在导入 config 之前
 
 from kbqa import config
 from kbqa import websearch
@@ -59,13 +64,14 @@ def web_quota():
 
 NOTICE = ("本助手只根据课题组手册、学院与学校公开资料回答，每句结论后的 [编号] 对应下方出处。"
           + ("勾选联网后，本地资料答不出的问题会再上网搜一次，网上内容单独标注，请自行核实。" if websearch.enabled() else "") +
-          "**提问和反馈会被记录**，用于改进效果，请勿输入密码等敏感信息。")
+          "**提问和反馈会被记录**，用于改进效果；另用随机设备编号统计使用人数，不含身份信息。请勿输入密码等敏感信息。")
 EXAMPLES = [x for x in os.getenv("KBQA_EXAMPLES", "").split("|") if x] or [
     "家目录满了怎么办", "怎么用 sbatch 提交 GPU 任务", "报销找谁",
     "研究生一定要当助教吗", "读博每个月大概能拿多少钱", "组会多久开一次"]
 
 
-def log(rec):
+def log(rec, user, visitor):
+    rec = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "user": user, "visitor": visitor, **rec}
     LOG.parent.mkdir(exist_ok=True)
     with LOG.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -81,12 +87,16 @@ def sources_md(hits, cited):
     return "\n\n".join(lines) or "（无）"
 
 
-def ask(q, history, use_web, request: gr.Request):
+def who(request):
+    return (request.username if request else None) or (request.client.host if request and request.client else "anon")
+
+
+def ask(q, history, use_web, visitor, request: gr.Request):
     q = (q or "").strip()
     if not q:
         yield history, "", None, gr.update()
         return
-    user = (request.username if request else None) or (request.client.host if request and request.client else "anon")
+    user = who(request)
     msg = over_quota(user)
     if msg:
         yield history + [{"role": "user", "content": q}, {"role": "assistant", "content": msg}], "", None, gr.update()
@@ -102,7 +112,7 @@ def ask(q, history, use_web, request: gr.Request):
             history[-1]["content"] += piece
             yield history, "", qid, gr.update(value=sources_md(hits, set()))
     except Exception as e:  # 模型接口出错时给出提示，右侧仍显示检索到的段落
-        log({"id": qid, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "q": q, "error": f"{type(e).__name__} {getattr(e, 'status_code', '')}".strip()})
+        log({"id": qid, "q": q, "error": f"{type(e).__name__} {getattr(e, 'status_code', '')}".strip()}, user, visitor)
         history[-1]["content"] += "\n\n回答服务暂时不可用，请稍后再试；右侧是检索到的相关资料，可以先参考。"
         yield history, "", qid, gr.update(value=sources_md(hits, set()))
         return
@@ -124,17 +134,26 @@ def ask(q, history, use_web, request: gr.Request):
         history[-1]["content"] = base + extra
     elif use_web and websearch.enabled() and not gated and "没有找到相关内容" in ans and len(ans) < 40:
         history[-1]["content"] += SCOPE_HINT
-    log({"id": qid, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "q": q, "answer": ans,
+    log({"id": qid, "q": q, "answer": ans,
          "hits": [h["id"] for h in hits], "cited": sorted(cited), "coverage": round(cov, 2),
-         "latency": round(time.time() - t0, 2), "mode": retriever.mode, "model": config.LLM_MODEL, "user": user, "web": web})
+         "latency": round(time.time() - t0, 2), "mode": retriever.mode, "model": config.LLM_MODEL,
+         "corpus": len(retriever.chunks), "web": web}, user, visitor)
     yield history, "", qid, gr.update(value=sources_md(hits, cited))
 
 
-def feedback(qid, good, note):
+def feedback(qid, good, note, visitor, request):
     if not qid:
         return "先提一个问题再反馈"
-    log({"id": qid, "feedback": "good" if good else "bad", "note": note or ""})
+    log({"id": qid, "feedback": "good" if good else "bad", "note": note or ""}, who(request), visitor)
     return "已记录，谢谢！"
+
+
+def feedback_good(qid, note, visitor, request: gr.Request):
+    return feedback(qid, True, note, visitor, request)
+
+
+def feedback_bad(qid, note, visitor, request: gr.Request):
+    return feedback(qid, False, note, visitor, request)
 
 
 with gr.Blocks(title="HISIRLab 课题组知识库助手") as demo:
@@ -142,6 +161,9 @@ with gr.Blocks(title="HISIRLab 课题组知识库助手") as demo:
     gr.Markdown(NOTICE)
     gr.Markdown(f"<small>检索：{retriever.mode} · 生成：{config.LLM_MODEL or '未配置'} · 语料 {len(retriever.chunks)} 段</small>")
     qid = gr.State(None)
+    # secret 固定，重启服务后仍能认出同一台设备；这里只有随机编号，不需要保密
+    visitor = gr.BrowserState(None, storage_key="kbqa_visitor", secret="kbqa-visitor")
+    demo.load(lambda v: v or uuid.uuid4().hex[:8], visitor, visitor)
     with gr.Row():
         with gr.Column(scale=3):
             chat = gr.Chatbot(height=460, label="问答")
@@ -159,11 +181,11 @@ with gr.Blocks(title="HISIRLab 课题组知识库助手") as demo:
         with gr.Column(scale=2):
             gr.Markdown("### 出处")
             src = gr.Markdown("提问后这里显示检索到的段落")
-    send.click(ask, [box, chat, use_web], [chat, box, qid, src])
-    box.submit(ask, [box, chat, use_web], [chat, box, qid, src])
+    send.click(ask, [box, chat, use_web, visitor], [chat, box, qid, src])
+    box.submit(ask, [box, chat, use_web, visitor], [chat, box, qid, src])
     clear.click(lambda: ([], None, "提问后这里显示检索到的段落", ""), None, [chat, qid, src, fb])
-    up.click(lambda i, n: feedback(i, True, n), [qid, note], fb)
-    down.click(lambda i, n: feedback(i, False, n), [qid, note], fb)
+    up.click(feedback_good, [qid, note, visitor], fb)
+    down.click(feedback_bad, [qid, note, visitor], fb)
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

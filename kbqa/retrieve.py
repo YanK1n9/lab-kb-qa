@@ -3,6 +3,7 @@
 分词：英文 / 命令 / 路径整体保留（如 cuda_visible_devices、/mnt/disk9t），
 同时拆出子词；中文用单字 + 相邻二字。命令名这类精确词主要靠 BM25 命中。
 """
+import hashlib
 import json
 import math
 import re
@@ -100,8 +101,10 @@ class Retriever:
         self.vecs = None
         self.retrieval = config.RETRIEVAL_MODE
         if self.retrieval != "bm25" and config.EMB_BASE_URL and config.EMB_MODEL:
-            cache = config.INDEX_DIR / f"vectors_{config.EMB_MODEL.replace('/', '_')}.npy"
-            if cache.exists() and np.load(cache).shape[0] == len(self.docs):
+            # 文件名带内容指纹：语料改了但段数没变时，不会误用旧向量
+            digest = hashlib.md5("\0".join(self.docs).encode()).hexdigest()[:8]
+            cache = config.INDEX_DIR / f"vectors_{config.EMB_MODEL.replace('/', '_')}_{digest}.npy"
+            if cache.exists():
                 self.vecs = np.load(cache)
             else:
                 self.vecs = _embed(self.docs)

@@ -11,15 +11,17 @@ SCOPE_HINT = ("\n\n目前能查的有：培养方案与毕业要求、学费与�
               "社团与校园生活、课题组成员与论文。更细的组内安排请问导师或师兄师姐。")
 
 SYSTEM = """你是课题组服务器问答助手。只能依据下面编号的资料回答，规则：
-1. 资料里没有的内容，回答"手册里没有找到相关内容"，不要猜。
+1. 资料里没有的内容，回答"手册里没有找到相关内容"，不要猜。资料没写明的（如收不收费、允不允许）就说"资料没有写明"，不要由相近内容推断。
 2. 每个结论后用 [编号] 标出处，例如 [2]。
 3. 命令、路径、参数原样照抄资料，不要改写。
 4. 回答简短，先给结论或命令，再补必要说明。
 5. 问题笼统但资料里有分专业、分类型的内容时，按类别分别列出，不要因为没有统一说法就拒答。
-6. 资料没有直接答案但有能帮上忙的线索时，先说明没有直接答案，再给出线索，例如相关时间、负责的部门或联系人。"""
+6. 资料没有直接答案但有能帮上忙的线索时，先说明没有直接答案，再给出线索，例如相关时间、负责的部门或联系人。线索必须针对同一件事，不要拿相近的另一件事凑数。
+7. 资料只适用于某类人（如教职工、某个专业或学位类型）时，先说明适用谁；和提问者的情况不符时不要直接套用。
+8. 只有问课题组自己的安排时，才建议问导师或师兄师姐；学校统一的事请指向对应部门。"""
 if config.SCHOOL_CHECK:
     SYSTEM += """
-7. 资料只适用于上海科技大学。问题问的是别的学校的规定、待遇或招生时，回答"手册里没有找到相关内容"，不要用本校的规定代答。"""
+9. 资料只适用于上海科技大学。问题问的是别的学校的规定、待遇或招生时，回答"手册里没有找到相关内容"，不要用本校的规定代答。"""
 
 
 # 只在问课题组时附加；写进通用规则会让模型对所有问题都先声明"课题组没有"（2026-12-23 实测）
@@ -48,17 +50,21 @@ def extra_body(scrub):
     return {"thinking": {"type": config.LLM_THINKING}} if config.LLM_THINKING else None
 
 
-def create(client, **kw):
-    """调用生成接口；当前模型额度用完时换下一个，并记住换过的模型。"""
+def create(client, web=False, **kw):
+    """调用生成接口；当前模型额度用完时换下一个，并记住换过的模型。web=True 时用联网专用的模型（没配置则与生成相同）。"""
     from openai import APIStatusError
+    cur, models = ("WEB_MODEL", config.WEB_MODELS) if web and config.WEB_MODELS else ("LLM_MODEL", config.LLM_MODELS)
     while True:
+        used = getattr(config, cur)
         try:
-            return client.chat.completions.create(model=config.LLM_MODEL, **kw)
+            return client.chat.completions.create(model=used, **kw)
         except APIStatusError as e:
-            rest = config.LLM_MODELS[config.LLM_MODELS.index(config.LLM_MODEL) + 1:] if config.LLM_MODEL in config.LLM_MODELS else []
+            # 从这次实际用的模型往后换：同时有多个请求时，别的请求可能已经换过了
+            rest = models[models.index(used) + 1:] if used in models else []
             if e.status_code != 402 or not rest:
                 raise
-            config.LLM_MODEL = rest[0]
+            if getattr(config, cur) == used:
+                setattr(config, cur, rest[0])
 
 
 def build_context(hits, scrub):

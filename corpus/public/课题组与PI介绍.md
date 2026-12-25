@@ -10,7 +10,7 @@
 
 实验室在保障医疗健康数据安全和患者隐私的前提下，用机器学习和人工智能的新理论、新技术支持生物医学研究、临床与工程应用以及社会公益。工作包括：把人工智能前沿技术用于数据安全与隐私保护，提出理论和方法、开发系统，并推广到临床和工程场景；同时关注人工智能和大模型在医学应用中的安全、隐私、伦理与公平。
 
-## 实验室研究方向
+## 课题组（HISIR Lab）主要研究什么：实验室研究方向
 
 - 生物医学中的数据隐私保护
 - 生物医学信息（电子病历、医学图像、声音、基因数据等）的安全分享
@@ -105,14 +105,14 @@
 
 已在国际期刊和会议发表研究论文 30 余篇，以第一作者在 Nature Reviews Genetics、Nature Communications、Science Advances、American Journal of Human Genetics 等期刊发表系列论文。成果被 Nature、Nature Medicine、Nucleic Acids Research 等期刊引用，并被 AAAS、Science Daily、Medscape 等科学媒体报道。
 
-### 代表性论文
+### 代表性论文讲什么（Science Advances、Nature Communications、Nature Reviews Genetics 等）
 
 （* 共同第一作者，# 通讯作者）
 
 1. Gourabathina A*, **Wan Z***#, Brown JT, Yan C, Malin BA#. PanDa Game: Optimized Privacy-Preserving Publishing of Individual-Level Pandemic Data Based on a Game Theoretic Model. *IEEE Transactions on NanoBioscience*, 22(4): 808–817, 2023.
 2. Yan C*, Yan Y*, **Wan Z***, Zhang Z, Omberg L, Guinney J, Mooney SD#, Malin BA#. A Multifaceted Benchmarking of Synthetic Electronic Health Record Generation Models. *Nature Communications*, 13(1): 7609, 2022.
 3. **Wan Z***, Hazel JW*, Clayton EW, Vorobeychik Y, Kantarcioglu M, Malin BA. Sociotechnical safeguards for genomic data privacy. *Nature Reviews Genetics*, 23(7): 429–445, 2022.
-4. **Wan Z**#, Vorobeychik Y, Xia W, Liu Y, Wooders M, Guo J, Yin Z, Clayton EW, Kantarcioglu M, Malin BA. Using game theory to thwart multistage privacy intrusions when sharing data. *Science Advances*, 7(50): eabe9986, 2021.
+4. **Wan Z**#, Vorobeychik Y, Xia W, Liu Y, Wooders M, Guo J, Yin Z, Clayton EW, Kantarcioglu M, Malin BA. Using game theory to thwart multistage privacy intrusions when sharing data. *Science Advances*, 7(50): eabe9986, 2021.（题目大意：用博弈论防范数据共享时的多阶段隐私攻击）
 5. **Wan Z**#, Vorobeychik Y, Xia W, Clayton EW, Kantarcioglu M, Malin BA#. Expanding access to large-scale genomic data while promoting privacy: A game theoretic approach. *The American Journal of Human Genetics*, 100(2): 316–322, 2017.
 
 完整论文列表见 Google Scholar。

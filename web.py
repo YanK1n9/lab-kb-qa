@@ -125,7 +125,7 @@ def ask(q, history, use_web, visitor, request: gr.Request):
             history[-1]["content"] = base + "正在搜索……"
             yield history, "", qid, gr.update(value=sources_md(hits, cited))
             try:
-                web = websearch.web_answer(q)
+                web = websearch.web_answer(q, ans)
                 extra = websearch.format_answer(web)
             except Exception as e:  # 联网失败不影响本地回答
                 web, extra = {"error": type(e).__name__}, "联网搜索暂时不可用。"
@@ -143,9 +143,9 @@ def ask(q, history, use_web, visitor, request: gr.Request):
 
 def feedback(qid, good, note, visitor, request):
     if not qid:
-        return "先提一个问题再反馈"
+        return "先提一个问题再反馈", note
     log({"id": qid, "feedback": "good" if good else "bad", "note": note or ""}, who(request), visitor)
-    return "已记录，谢谢！"
+    return "已记录，谢谢！", ""  # 清空补充说明，避免带到下一题
 
 
 def feedback_good(qid, note, visitor, request: gr.Request):
@@ -183,9 +183,11 @@ with gr.Blocks(title="HISIRLab 课题组知识库助手") as demo:
             src = gr.Markdown("提问后这里显示检索到的段落")
     send.click(ask, [box, chat, use_web, visitor], [chat, box, qid, src])
     box.submit(ask, [box, chat, use_web, visitor], [chat, box, qid, src])
+    for ev in (send.click, box.submit):  # 提新问题时清掉上一题的补充说明和"已记录"提示
+        ev(lambda: ("", ""), None, [note, fb], show_progress="hidden")
     clear.click(lambda: ([], None, "提问后这里显示检索到的段落", ""), None, [chat, qid, src, fb])
-    up.click(feedback_good, [qid, note, visitor], fb)
-    down.click(feedback_bad, [qid, note, visitor], fb)
+    up.click(feedback_good, [qid, note, visitor], [fb, note])
+    down.click(feedback_bad, [qid, note, visitor], [fb, note])
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

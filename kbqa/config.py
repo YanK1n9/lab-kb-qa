@@ -24,6 +24,9 @@ LLM_BASE_URL = os.getenv("KBQA_BASE_URL", "")
 # 可填多个，用逗号分隔：前一个额度用完（HTTP 402）时自动换下一个
 LLM_MODELS = [m.strip() for m in os.getenv("KBQA_MODEL", "").split(",") if m.strip()]
 LLM_MODEL = LLM_MODELS[0] if LLM_MODELS else ""
+# 联网补充单独用的模型（可选，同样可填多个）：不是每个模型都支持联网搜索，不支持的会不搜索却说"已搜索"。不填则与上面相同
+WEB_MODELS = [m.strip() for m in os.getenv("KBQA_WEB_MODEL", "").split(",") if m.strip()]
+WEB_MODEL = WEB_MODELS[0] if WEB_MODELS else ""
 LLM_API_KEY = os.getenv("KBQA_API_KEY", "EMPTY")
 # 云端模型的思考开关：设为 disabled 时随请求发送 {"thinking": {"type": "disabled"}}（hy4-flash 实测有效）
 LLM_THINKING = os.getenv("KBQA_THINKING", "")

@@ -13,10 +13,31 @@ def _excluded(path: Path) -> bool:
     return any(re.search(p, path.name, re.I) for p in EXCLUDE_PATTERNS)
 
 
+def _demote(lines):
+    """PDF 转写常把编号条款误标成标题。这类"标题"还原成正文，否则没有下文的条款会丢失，其余的会和上文断开。
+
+    判断依据：以句读结尾；或者后面没有内容，紧接着就是同级、更高级的标题或文件结尾。
+    """
+    heads, in_code = {}, False
+    for i, line in enumerate(lines):
+        if FENCE.match(line):
+            in_code = not in_code
+        m = None if in_code else HEADING.match(line)
+        if m:
+            heads[i] = (len(m.group(1)), m.group(2))
+    out = list(lines)
+    for i, (level, title) in heads.items():
+        rest = next((j for j in range(i + 1, len(lines)) if lines[j].strip()), None)
+        empty = rest is None or (rest in heads and heads[rest][0] <= level)
+        if title[-1] in "。；，：;" or (empty and level > 1):
+            out[i] = title
+    return out
+
+
 def _sections(text: str):
     """逐行扫描，代码块内的 # 不当标题。产出 (标题路径列表, 正文行列表)。"""
     stack, body, in_code = [], [], False
-    for line in text.splitlines():
+    for line in _demote(text.splitlines()):
         if FENCE.match(line):
             in_code = not in_code
         m = None if in_code else HEADING.match(line)
